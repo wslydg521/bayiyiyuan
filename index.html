@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>医院文书打印系统</title>
+<style>
+:root{
+  --brand:#1a6fb0; --brand2:#0e4a78; --line:#d8dee6; --bg:#f4f6f9;
+  --ink:#1f2937; --muted:#6b7280;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);}
+.app{max-width:860px;margin:0 auto;padding:12px 12px 90px;}
+
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;}
+.topbar h1{font-size:18px;margin:0;color:var(--brand2);}
+.topbar .sub{font-size:12px;color:var(--muted);}
+.topbar .spacer{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;color:var(--ink);}
+.btn:hover{background:#f0f4f8}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--brand2)}
+.btn.danger{color:#b91c1c}
+
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;-webkit-overflow-scrolling:touch;}
+.tab{flex:0 0 auto;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px;cursor:pointer;white-space:nowrap;color:var(--ink);}
+.tab.active{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+
+.panel{display:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;animation:fade .15s ease}
+.panel.active{display:block}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+.panel h2{font-size:16px;margin:0 0 12px;color:var(--brand2);}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.field label b{color:var(--ink)}
+input[type=text],input[type=date],input[type=number],select,textarea{
+  width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:15px;font-family:inherit;background:#fbfcfe;color:var(--ink);
+}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px rgba(26,111,176,.12)}
+textarea{min-height:72px;resize:vertical;line-height:1.6}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.hint{font-size:12px;color:#9aa4b2;margin-top:4px}
+.hint2{font-size:12px;color:#b45309;margin-top:6px}
+
+.rx-table{width:100%;border-collapse:collapse;margin-bottom:8px}
+.rx-table th,.rx-table td{border:1px solid var(--line);padding:6px;font-size:13px;text-align:left}
+.rx-table input{width:100%;border:none;background:transparent;font-size:14px;padding:4px 0}
+.rx-table input:focus{box-shadow:none}
+.rx-table .del{color:#b91c1c;background:none;border:none;font-size:16px;cursor:pointer}
+.rx-table th{background:#f0f4f8;color:var(--muted);font-weight:600;text-align:center}
+.rx-table td.c{text-align:center}
+
+.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;gap:10px;padding:10px 14px;justify-content:center;box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+.foot .btn{flex:1;max-width:200px;font-size:15px;padding:11px}
+
+#printRoot{display:none;}
+@media screen{
+  body.preview .app{display:none}
+  body.preview #printRoot{display:block;padding:24px 16px;max-width:820px;margin:0 auto;background:#fff}
+}
+@media print{
+  body{background:#fff}
+  .app{display:none !important}
+  #printRoot{display:block !important}
+  @page{size:A4;margin:16mm 14mm}
+}
+.doc{font-family:"SimSun","Songti SC",serif;color:#000;font-size:15px;line-height:1.9;}
+.doc h1{text-align:center;font-size:24px;letter-spacing:6px;margin:6px 0 4px;font-weight:700}
+.doc .doc-sub{text-align:center;font-size:13px;color:#333;margin:0 0 14px}
+.doc .no{font-size:13px;margin:0 0 8px}
+.doc table.info{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
+.doc table.info td{border:1px solid #000;padding:7px 10px;vertical-align:top}
+.doc table.info td.label{background:#f2f2f2;width:110px;text-align:center;font-weight:600;white-space:nowrap}
+.doc .sec{margin:14px 0}
+.doc .sec .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+.doc .pre{white-space:pre-wrap;min-height:1.6em;border-bottom:1px dotted #999;padding:2px 4px}
+.doc p.ind{text-indent:2em;margin:8px 0}
+.doc .sign{margin-top:28px;display:flex;justify-content:space-between;gap:20px;font-size:15px}
+.doc .sign div{flex:1;text-align:center;white-space:nowrap}
+.doc .sign .line{display:inline-block;min-width:120px;border-bottom:1px solid #000;margin:0 4px}
+.doc .date{text-align:right;margin-top:20px}
+.doc .stamp{margin-top:26px;text-align:right;font-size:13px;color:#333}
+.doc .rx{border-collapse:collapse;width:100%;margin:8px 0}
+.doc .rx th,.doc .rx td{border:1px solid #000;padding:8px;font-size:15px;text-align:center;vertical-align:top}
+.doc .rx td.l{text-align:left}
+.doc .footer-note{font-size:12px;color:#555;text-align:center;margin-top:8px}
+
+/* 预览时应用字号/行距 */
+body.preview .doc{font-size:calc(15px * var(--doc-scale,1));line-height:calc(1.9 * var(--doc-lh,1))}
+body.preview .doc table.info,body.preview .doc .sign,body.preview .doc .rx th,body.preview .doc .rx td{font-size:calc(15px * var(--doc-scale,1))}
+body.preview .doc .sec .ttl{font-size:calc(16px * var(--doc-scale,1))}
+body.preview .doc h1{font-size:calc(24px * var(--doc-scale,1))}
+
+/* 预览工具条 */
+#toolbar{display:none;position:fixed;top:0;left:0;right:0;z-index:100;background:#fff;border-bottom:1px solid var(--line);padding:8px 10px;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+body.preview #toolbar{display:flex}
+body.preview #printRoot{padding-top:64px}
+#toolbar .grp{display:flex;align-items:center;gap:6px;font-size:13px;color:#234}
+#toolbar .btn{padding:7px 12px;font-size:13px}
+#toolbar .btn.primary{padding:7px 14px}
+#toolbar .lbl{font-size:12px;color:var(--muted)}
+@media print{#toolbar{display:none !important}}
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button class="btn" onclick="exitPreview()">← 返回编辑</button>
+  <div class="grp"><span class="lbl">字号</span>
+    <button class="btn" onclick="bumpScale(-0.1)">－</button>
+    <span id="scaleTxt">100%</span>
+    <button class="btn" onclick="bumpScale(0.1)">＋</button>
+  </div>
+  <div class="grp"><span class="lbl">行距</span>
+    <button class="btn" onclick="bumpLine(-0.1)">－</button>
+    <span id="lhTxt">1.9</span>
+    <button class="btn" onclick="bumpLine(0.1)">＋</button>
+  </div>
+  <button class="btn" onclick="saveImage()">保存为图片</button>
+  <button class="btn primary" onclick="printNow()">打印</button>
+</div>
+
+<div class="app no-print">
+  <div class="topbar">
+    <div>
+      <h1>医院文书打印系统</h1>
+      <div class="sub">本地离线使用 · 填写后打印、存图片或存 PDF</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" onclick="resetPanel()">清空当前</button>
+    <button class="btn" onclick="preview()">预览</button>
+    <button class="btn primary" onclick="printNow()">打印</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-t="cri">病危通知书</button>
+    <button class="tab" data-t="op">手术通知书</button>
+    <button class="tab" data-t="rec">病历</button>
+    <button class="tab" data-t="rx">处方笺</button>
+    <button class="tab" data-t="diag">诊断证明书</button>
+    <button class="tab" data-t="dis">出院记录</button>
+    <button class="tab" data-t="adm">住院证明书</button>
+    <button class="tab" data-t="trans">转诊单</button>
+  </div>
+
+  <section class="panel active" id="panel-cri">
+    <h2>病危（重）通知书</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="cri_hospital" placeholder="如：×××医院"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="cri_patient"></div>
+      <div class="field"><label>性别</label><select id="cri_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="cri_age" placeholder="如 58"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>科室</label><input type="text" id="cri_dept"></div>
+      <div class="field"><label>病区 / 床号</label><input type="text" id="cri_ward"></div>
+      <div class="field"><label>住院号 / 病历号</label><input type="text" id="cri_no"></div>
+    </div>
+    <div class="field"><label><b>目前诊断</b></label><textarea id="cri_diagnosis" placeholder="填写主要诊断"></textarea></div>
+    <div class="field"><label><b>病情危重情况说明</b></label><textarea id="cri_condition" placeholder="简要说明当前病情、可能出现的危及生命的情况等"></textarea></div>
+    <div class="field"><label>通知日期</label><input type="date" id="cri_date"></div>
+    <div class="row3">
+      <div class="field"><label>医生签名</label><input type="text" id="cri_doctor"></div>
+      <div class="field"><label>家属签名</label><input type="text" id="cri_relative"></div>
+      <div class="field"><label>与患者关系</label><input type="text" id="cri_relation"></div>
+    </div>
+    <div class="field"><label>家属联系电话</label><input type="text" id="cri_contact"></div>
+  </section>
+
+  <section class="panel" id="panel-op">
+    <h2>手术知情同意书（手术通知书）</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="op_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="op_patient"></div>
+      <div class="field"><label>性别</label><select id="op_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="op_age"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>科室</label><input type="text" id="op_dept"></div>
+      <div class="field"><label>病区 / 床号</label><input type="text" id="op_ward"></div>
+      <div class="field"><label>住院号 / 病历号</label><input type="text" id="op_no"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label><b>术前诊断</b></label><textarea id="op_diagpre"></textarea></div>
+      <div class="field"><label><b>拟行手术名称</b></label><textarea id="op_name"></textarea></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>手术日期</label><input type="date" id="op_date"></div>
+      <div class="field"><label>麻醉方式</label><input type="text" id="op_anesthesia" placeholder="如 全身麻醉 / 局部麻醉"></div>
+    </div>
+    <div class="field"><label><b>手术目的 / 必要性</b></label><textarea id="op_purpose"></textarea></div>
+    <div class="field"><label><b>手术风险及可能发生的并发症</b></label><textarea id="op_risk"></textarea></div>
+    <div class="field"><label>替代治疗方案</label><textarea id="op_alt"></textarea></div>
+    <div class="row3">
+      <div class="field"><label>医生签名</label><input type="text" id="op_doctor"></div>
+      <div class="field"><label>患者 / 家属签名</label><input type="text" id="op_signer"></div>
+      <div class="field"><label>与患者关系</label><input type="text" id="op_relation"></div>
+    </div>
+    <div class="field"><label>谈话日期</label><input type="date" id="op_date2"></div>
+  </section>
+
+  <section class="panel" id="panel-rec">
+    <h2>门（急）诊病历</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="rec_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="rec_patient"></div>
+      <div class="field"><label>性别</label><select id="rec_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="rec_age"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>科室</label><input type="text" id="rec_dept"></div>
+      <div class="field"><label>门诊 / 病历号</label><input type="text" id="rec_no"></div>
+      <div class="field"><label>就诊日期</label><input type="date" id="rec_date"></div>
+    </div>
+    <div class="field"><label><b>主诉</b></label><textarea id="rec_chief"></textarea></div>
+    <div class="field"><label>现病史</label><textarea id="rec_present"></textarea></div>
+    <div class="field"><label>既往史</label><textarea id="rec_past"></textarea></div>
+    <div class="field"><label>体格检查</label><textarea id="rec_pe"></textarea></div>
+    <div class="field"><label>辅助检查</label><textarea id="rec_aux"></textarea></div>
+    <div class="field"><label><b>初步诊断</b></label><textarea id="rec_diagnosis"></textarea></div>
+    <div class="field"><label>处理意见 / 治疗计划</label><textarea id="rec_plan"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>医师签名</label><input type="text" id="rec_doctor"></div>
+      <div class="field"><label>日期</label><input type="date" id="rec_date2"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-rx">
+    <h2>处方笺</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="rx_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="rx_patient"></div>
+      <div class="field"><label>性别</label><select id="rx_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="rx_age"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>科别</label><input type="text" id="rx_dept"></div>
+      <div class="field"><label>门诊 / 住院号</label><input type="text" id="rx_no"></div>
+      <div class="field"><label>费别</label><select id="rx_fee"><option>医保</option><option>自费</option><option>其他</option></select></div>
+    </div>
+    <div class="field"><label>临床诊断</label><input type="text" id="rx_diagnosis"></div>
+    <div class="field">
+      <label><b>药品明细</b></label>
+      <table class="rx-table">
+        <thead><tr><th style="width:30%">药品名称</th><th style="width:20%">规格</th><th style="width:30%">用法用量</th><th style="width:14%">数量</th><th style="width:6%"></th></tr></thead>
+        <tbody id="rxRows"></tbody>
+      </table>
+      <button class="btn" onclick="addRxRow()">＋ 添加药品</button>
+      <div class="hint">用法用量示例：口服，一次1片，一日3次</div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>医师签名</label><input type="text" id="rx_doctor"></div>
+      <div class="field"><label>药师（调配/核对）签名</label><input type="text" id="rx_pharmacist"></div>
+    </div>
+    <div class="field"><label>日期</label><input type="date" id="rx_date"></div>
+  </section>
+
+  <section class="panel" id="panel-diag">
+    <h2>诊断证明书</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="diag_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="diag_patient"></div>
+      <div class="field"><label>性别</label><select id="diag_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="diag_age"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>身份证号</label><input type="text" id="diag_idcard"></div>
+      <div class="field"><label>门诊 / 住院号</label><input type="text" id="diag_no"></div>
+    </div>
+    <div class="field"><label>科室</label><input type="text" id="diag_dept"></div>
+    <div class="field"><label><b>诊断结论</b></label><textarea id="diag_diagnosis"></textarea></div>
+    <div class="field"><label>建议（休息 / 治疗建议）</label><textarea id="diag_advice"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>医师签名</label><input type="text" id="diag_doctor"></div>
+      <div class="field"><label>日期</label><input type="date" id="diag_date"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-dis">
+    <h2>出院记录</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="dis_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="dis_patient"></div>
+      <div class="field"><label>性别</label><select id="dis_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="dis_age"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>科室</label><input type="text" id="dis_dept"></div>
+      <div class="field"><label>病区 / 床号</label><input type="text" id="dis_ward"></div>
+      <div class="field"><label>住院号 / 病历号</label><input type="text" id="dis_no"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>入院日期</label><input type="date" id="dis_in"></div>
+      <div class="field"><label>出院日期</label><input type="date" id="dis_out"></div>
+    </div>
+    <div class="field"><label><b>入院情况</b></label><textarea id="dis_admit"></textarea></div>
+    <div class="field"><label>入院诊断</label><textarea id="dis_diagin"></textarea></div>
+    <div class="field"><label>诊疗经过</label><textarea id="dis_course"></textarea></div>
+    <div class="field"><label><b>出院诊断</b></label><textarea id="dis_diagout"></textarea></div>
+    <div class="field"><label>出院医嘱</label><textarea id="dis_advice"></textarea></div>
+    <div class="field"><label>出院情况</label><textarea id="dis_status"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>医师签名</label><input type="text" id="dis_doctor"></div>
+      <div class="field"><label>日期</label><input type="date" id="dis_date"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-adm">
+    <h2>住院证明书</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="adm_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="adm_patient"></div>
+      <div class="field"><label>性别</label><select id="adm_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="adm_age"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>身份证号</label><input type="text" id="adm_idcard"></div>
+      <div class="field"><label>科室</label><input type="text" id="adm_dept"></div>
+      <div class="field"><label>住院号</label><input type="text" id="adm_no"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>入院日期</label><input type="date" id="adm_in"></div>
+      <div class="field"><label>出院日期</label><input type="date" id="adm_out"></div>
+    </div>
+    <div class="field"><label><b>诊断</b></label><textarea id="adm_diagnosis"></textarea></div>
+    <div class="field"><label>证明内容</label><textarea id="adm_content">兹证明上述患者于上述期间在本院住院治疗。</textarea></div>
+    <div class="row2">
+      <div class="field"><label>医师签名</label><input type="text" id="adm_doctor"></div>
+      <div class="field"><label>日期</label><input type="date" id="adm_date"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-trans">
+    <h2>转诊单</h2>
+    <div class="field"><label>医院名称</label><input type="text" id="trans_hospital"></div>
+    <div class="row3">
+      <div class="field"><label><b>患者姓名</b></label><input type="text" id="trans_patient"></div>
+      <div class="field"><label>性别</label><select id="trans_sex"><option value="">—</option><option>男</option><option>女</option></select></div>
+      <div class="field"><label>年龄</label><input type="text" id="trans_age"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>科室</label><input type="text" id="trans_dept"></div>
+      <div class="field"><label>门诊/住院号</label><input type="text" id="trans_no"></div>
+      <div class="field"><label>转诊日期</label><input type="date" id="trans_date"></div>
+    </div>
+    <div class="field"><label><b>转诊原因</b></label><textarea id="trans_reason"></textarea></div>
+    <div class="field"><label><b>当前诊断</b></label><textarea id="trans_diagnosis"></textarea></div>
+    <div class="field"><label>转往医疗机构</label><input type="text" id="trans_to"></div>
+    <div class="field"><label>转诊建议 / 注意事项</label><textarea id="trans_advice"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>医师签名</label><input type="text" id="trans_doctor"></div>
+      <div class="field"><label>日期</label><input type="date" id="trans_date2"></div>
+    </div>
+  </section>
+
+  <div class="foot no-print">
+    <button class="btn" onclick="preview()">预览</button>
+    <button class="btn primary" onclick="printNow()">打印 / 存为 PDF</button>
+  </div>
+</div>
+
+<div id="printRoot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+var $ = function(id){ return document.getElementById(id); };
+var v = function(id){ var e = $(id); return e ? (e.value||'').trim() : ''; };
+var esc = function(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+var escPre = function(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+var dash = function(s){ return s || '&nbsp;&nbsp;&nbsp;&nbsp;'; };
+
+function infoTable(rows){
+  var h = '<table class="info">';
+  rows.forEach(function(r){
+    h += '<tr>';
+    r.forEach(function(c){
+      h += '<td class="label">' + c[0] + '</td><td' + (c[2]?' colspan="'+c[2]+'"':'') + '>' + dash(c[1]) + '</td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</table>';
+}
+function infoTable2(rows){
+  var h = '<table class="info"><tr>';
+  rows.forEach(function(c){
+    h += '<td class="label">' + c[0] + '</td><td' + (c[2]?' colspan="'+c[2]+'"':'') + '>' + dash(c[1]) + '</td>';
+  });
+  return h + '</tr></table>';
+}
+
+var TABS = ['cri','op','rec','rx','diag','dis','adm','trans'];
+var current = 'cri';
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click', function(){
+    current = t.dataset.t;
+    document.querySelectorAll('.tab').forEach(function(x){ x.classList.toggle('active', x===t); });
+    TABS.forEach(function(k){ $('panel-'+k).classList.toggle('active', k===current); });
+    saveAll();
+  });
+});
+
+function addRxRow(name,spec,usage,qty){
+  name = name || ''; spec = spec || ''; usage = usage || ''; qty = qty || '';
+  var tr = document.createElement('tr');
+  tr.className = 'rx-row';
+  tr.innerHTML =
+    '<td><input type="text" class="r-name" placeholder="药品名称"></td>'+
+    '<td><input type="text" class="r-spec" placeholder="如 0.25g×30片"></td>'+
+    '<td><input type="text" class="r-usage" placeholder="口服 一次1片 一日3次"></td>'+
+    '<td class="c"><input type="text" class="r-qty" placeholder="数量"></td>'+
+    '<td class="c"><button class="del" type="button" data-del>✕</button></td>';
+  tr.querySelector('.r-name').value = name;
+  tr.querySelector('.r-spec').value = spec;
+  tr.querySelector('.r-usage').value = usage;
+  tr.querySelector('.r-qty').value = qty;
+  $('rxRows').appendChild(tr);
+}
+document.addEventListener('click', function(e){
+  if(e.target && e.target.hasAttribute('data-del')){
+    e.target.closest('tr').remove();
+    saveAll();
+  }
+});
+
+function renderCri(){
+  return '<div class="doc">'
+   + '<h1>病 危（重）通 知 书</h1>'
+   + (v('cri_hospital') ? '<p class="doc-sub">' + esc(v('cri_hospital')) + '</p>' : '')
+   + '<p class="no">住院号/病历号：' + dash(v('cri_no')) + '</p>'
+   + infoTable([
+       [['患者姓名',v('cri_patient')],['性 别',v('cri_sex')],['年 龄',v('cri_age')]],
+       [['科 室',v('cri_dept')],['病区/床号',v('cri_ward')],['通知日期',v('cri_date')]]
+     ])
+   + '<div class="sec"><div class="ttl">目前诊断：</div><div class="pre">' + escPre(v('cri_diagnosis')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">病情危重情况：</div><div class="pre">' + escPre(v('cri_condition')) + '</div></div>'
+   + '<p class="ind">经治医师已就患者目前病情向家属进行了告知，家属对上述情况已知悉并理解。</p>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('cri_doctor')) + '</span></div>'
+   + '<div>家属签名：<span class="line">' + dash(v('cri_relative')) + '</span></div></div>'
+   + '<div class="sign" style="margin-top:14px"><div>与患者关系：<span class="line">' + dash(v('cri_relation')) + '</span></div>'
+   + '<div>联系电话：<span class="line">' + dash(v('cri_contact')) + '</span></div></div>'
+   + '<div class="date">通知日期：' + dash(v('cri_date')) + '</div>'
+   + '</div>';
+}
+
+function renderOp(){
+  return '<div class="doc">'
+   + '<h1>手术知情同意书</h1>'
+   + (v('op_hospital') ? '<p class="doc-sub">' + esc(v('op_hospital')) + '</p>' : '')
+   + '<p class="no">住院号/病历号：' + dash(v('op_no')) + '</p>'
+   + infoTable([
+       [['患者姓名',v('op_patient')],['性 别',v('op_sex')],['年 龄',v('op_age')]],
+       [['科 室',v('op_dept')],['病区/床号',v('op_ward')],['麻醉方式',v('op_anesthesia')]]
+     ])
+   + '<div class="sec"><div class="ttl">术前诊断：</div><div class="pre">' + escPre(v('op_diagpre')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">拟行手术名称：</div><div class="pre">' + escPre(v('op_name')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">手术目的及必要性：</div><div class="pre">' + escPre(v('op_purpose')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">手术风险及可能发生的并发症：</div><div class="pre">' + escPre(v('op_risk')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">替代治疗方案：</div><div class="pre">' + escPre(v('op_alt')) + '</div></div>'
+   + '<p class="ind">患者/家属已充分了解上述内容，同意施行该手术。</p>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('op_doctor')) + '</span></div>'
+   + '<div>患者/家属签名：<span class="line">' + dash(v('op_signer')) + '</span></div></div>'
+   + '<div class="sign" style="margin-top:14px"><div>与患者关系：<span class="line">' + dash(v('op_relation')) + '</span></div>'
+   + '<div>谈话日期：<span class="line">' + dash(v('op_date2')) + '</span></div></div>'
+   + '</div>';
+}
+
+function renderRec(){
+  return '<div class="doc">'
+   + '<h1>门（急）诊病历</h1>'
+   + (v('rec_hospital') ? '<p class="doc-sub">' + esc(v('rec_hospital')) + '</p>' : '')
+   + infoTable([
+       [['患者姓名',v('rec_patient')],['性 别',v('rec_sex')],['年 龄',v('rec_age')]],
+       [['科 室',v('rec_dept')],['门诊/病历号',v('rec_no')],['就诊日期',v('rec_date')]]
+     ])
+   + '<div class="sec"><div class="ttl">主诉：</div><div class="pre">' + escPre(v('rec_chief')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">现病史：</div><div class="pre">' + escPre(v('rec_present')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">既往史：</div><div class="pre">' + escPre(v('rec_past')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">体格检查：</div><div class="pre">' + escPre(v('rec_pe')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">辅助检查：</div><div class="pre">' + escPre(v('rec_aux')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">初步诊断：</div><div class="pre">' + escPre(v('rec_diagnosis')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">处理意见：</div><div class="pre">' + escPre(v('rec_plan')) + '</div></div>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('rec_doctor')) + '</span></div>'
+   + '<div>日期：<span class="line">' + dash(v('rec_date2')) + '</span></div></div>'
+   + '</div>';
+}
+
+function renderRx(){
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#rxRows .rx-row')).map(function(tr){
+    return {
+      name: tr.querySelector('.r-name').value,
+      spec: tr.querySelector('.r-spec').value,
+      usage: tr.querySelector('.r-usage').value,
+      qty: tr.querySelector('.r-qty').value
+    };
+  }).filter(function(r){ return r.name || r.spec || r.usage || r.qty; });
+  var body = '';
+  if(!rows.length){
+    body = '<tr><td class="l" colspan="4" style="text-align:center;color:#999">（未填写药品）</td></tr>';
+  } else {
+    rows.forEach(function(r){
+      body += '<tr><td class="l">' + dash(r.name) + '</td><td>' + dash(r.spec) + '</td><td class="l">' + dash(r.usage) + '</td><td>' + dash(r.qty) + '</td></tr>';
+    });
+  }
+  return '<div class="doc">'
+   + '<h1>处 方 笺</h1>'
+   + (v('rx_hospital') ? '<p class="doc-sub">' + esc(v('rx_hospital')) + '</p>' : '')
+   + '<table class="info"><tr>'
+   + '<td class="label">姓 名</td><td>' + dash(v('rx_patient')) + '</td>'
+   + '<td class="label">性 别</td><td>' + dash(v('rx_sex')) + '</td>'
+   + '<td class="label">年 龄</td><td>' + dash(v('rx_age')) + '</td></tr>'
+   + '<tr><td class="label">科 别</td><td>' + dash(v('rx_dept')) + '</td>'
+   + '<td class="label">号 别</td><td>' + dash(v('rx_no')) + '</td>'
+   + '<td class="label">费 别</td><td>' + dash(v('rx_fee')) + '</td></tr>'
+   + '<tr><td class="label">临床诊断</td><td colspan="5">' + dash(v('rx_diagnosis')) + '</td></tr></table>'
+   + '<table class="rx"><tr><th style="width:34%">药品名称</th><th style="width:22%">规格</th><th style="width:32%">用法用量</th><th style="width:12%">数量</th></tr>' + body + '</table>'
+   + '<div class="sign" style="margin-top:20px">'
+   + '<div>医师签名：<span class="line">' + dash(v('rx_doctor')) + '</span></div>'
+   + '<div>药师签名：<span class="line">' + dash(v('rx_pharmacist')) + '</span></div>'
+   + '<div>日期：<span class="line">' + dash(v('rx_date')) + '</span></div></div>'
+   + '</div>';
+}
+
+function renderDiag(){
+  return '<div class="doc">'
+   + '<h1>诊 断 证 明 书</h1>'
+   + (v('diag_hospital') ? '<p class="doc-sub">' + esc(v('diag_hospital')) + '</p>' : '')
+   + infoTable([
+       [['患者姓名',v('diag_patient')],['性 别',v('diag_sex')],['年 龄',v('diag_age')]],
+       [['身份证号',v('diag_idcard')],['门诊/住院号',v('diag_no')],['科 室',v('diag_dept')]]
+     ])
+   + '<div class="sec"><div class="ttl">诊断结论：</div><div class="pre">' + escPre(v('diag_diagnosis')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">建议：</div><div class="pre">' + escPre(v('diag_advice')) + '</div></div>'
+   + '<p class="ind" style="margin-top:20px">特此证明。</p>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('diag_doctor')) + '</span></div>'
+   + '<div>日期：<span class="line">' + dash(v('diag_date')) + '</span></div></div>'
+   + '<div class="stamp">（医院盖章）</div>'
+   + '</div>';
+}
+
+function renderDis(){
+  return '<div class="doc">'
+   + '<h1>出 院 记 录</h1>'
+   + (v('dis_hospital') ? '<p class="doc-sub">' + esc(v('dis_hospital')) + '</p>' : '')
+   + infoTable([
+       [['患者姓名',v('dis_patient')],['性 别',v('dis_sex')],['年 龄',v('dis_age')]],
+       [['科 室',v('dis_dept')],['病区/床号',v('dis_ward')],['住院号',v('dis_no')]],
+       [['入院日期',v('dis_in')],['出院日期',v('dis_out')],['记录日期',v('dis_date')]]
+     ])
+   + '<div class="sec"><div class="ttl">入院情况：</div><div class="pre">' + escPre(v('dis_admit')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">入院诊断：</div><div class="pre">' + escPre(v('dis_diagin')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">诊疗经过：</div><div class="pre">' + escPre(v('dis_course')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">出院诊断：</div><div class="pre">' + escPre(v('dis_diagout')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">出院医嘱：</div><div class="pre">' + escPre(v('dis_advice')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">出院情况：</div><div class="pre">' + escPre(v('dis_status')) + '</div></div>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('dis_doctor')) + '</span></div>'
+   + '<div>日期：<span class="line">' + dash(v('dis_date')) + '</span></div></div>'
+   + '</div>';
+}
+
+function renderAdm(){
+  return '<div class="doc">'
+   + '<h1>住 院 证 明 书</h1>'
+   + (v('adm_hospital') ? '<p class="doc-sub">' + esc(v('adm_hospital')) + '</p>' : '')
+   + infoTable([
+       [['患者姓名',v('adm_patient')],['性 别',v('adm_sex')],['年 龄',v('adm_age')]],
+       [['身份证号',v('adm_idcard')],['科 室',v('adm_dept')],['住院号',v('adm_no')]],
+       [['入院日期',v('adm_in')],['出院日期',v('adm_out')],['记录日期',v('adm_date')]]
+     ])
+   + '<div class="sec"><div class="ttl">诊 断：</div><div class="pre">' + escPre(v('adm_diagnosis')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">证明内容：</div><div class="pre">' + escPre(v('adm_content')) + '</div></div>'
+   + '<p class="ind" style="margin-top:16px">特此证明。</p>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('adm_doctor')) + '</span></div>'
+   + '<div>日期：<span class="line">' + dash(v('adm_date')) + '</span></div></div>'
+   + '<div class="stamp">（医院盖章）</div>'
+   + '</div>';
+}
+
+function renderTrans(){
+  return '<div class="doc">'
+   + '<h1>转 诊 单</h1>'
+   + (v('trans_hospital') ? '<p class="doc-sub">' + esc(v('trans_hospital')) + '</p>' : '')
+   + infoTable([
+       [['患者姓名',v('trans_patient')],['性 别',v('trans_sex')],['年 龄',v('trans_age')]],
+       [['科 室',v('trans_dept')],['门诊/住院号',v('trans_no')],['转诊日期',v('trans_date')]]
+     ])
+   + '<div class="sec"><div class="ttl">转诊原因：</div><div class="pre">' + escPre(v('trans_reason')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">当前诊断：</div><div class="pre">' + escPre(v('trans_diagnosis')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">转往医疗机构：</div><div class="pre">' + escPre(v('trans_to')) + '</div></div>'
+   + '<div class="sec"><div class="ttl">转诊建议 / 注意事项：</div><div class="pre">' + escPre(v('trans_advice')) + '</div></div>'
+   + '<div class="sign"><div>医师签名：<span class="line">' + dash(v('trans_doctor')) + '</span></div>'
+   + '<div>日期：<span class="line">' + dash(v('trans_date2')) + '</span></div></div>'
+   + '<div class="stamp">（医院盖章）</div>'
+   + '</div>';
+}
+
+var RENDERERS = { cri:renderCri, op:renderOp, rec:renderRec, rx:renderRx, diag:renderDiag, dis:renderDis, adm:renderAdm, trans:renderTrans };
+function renderDoc(){
+  var host = $('printRoot');
+  host.innerHTML = RENDERERS[current]();
+  return host.querySelector('.doc');
+}
+
+/* ==== 字号 / 行距 ==== */
+var scale = 1, lh = 1.9;
+try{
+  var sc = parseFloat(localStorage.getItem('hosp_scale'));
+  if(!isNaN(sc) && sc >= 0.6 && sc <= 1.8) scale = sc;
+  var lhv = parseFloat(localStorage.getItem('hosp_lh'));
+  if(!isNaN(lhv) && lhv >= 1.2 && lhv <= 2.8) lh = lhv;
+}catch(e){}
+function applyScale(){
+  document.documentElement.style.setProperty('--doc-scale', scale);
+  document.documentElement.style.setProperty('--doc-lh', lh);
+  if($('scaleTxt')) $('scaleTxt').textContent = Math.round(scale*100) + '%';
+  if($('lhTxt')) $('lhTxt').textContent = lh.toFixed(1);
+}
+function bumpScale(d){
+  scale = Math.min(1.8, Math.max(0.6, Math.round((scale + d)*10)/10));
+  applyScale(); try{ localStorage.setItem('hosp_scale', scale); }catch(e){}
+}
+function bumpLine(d){
+  lh = Math.min(2.8, Math.max(1.2, Math.round((lh + d)*10)/10));
+  applyScale(); try{ localStorage.setItem('hosp_lh', lh); }catch(e){}
+}
+
+function preview(){
+  renderDoc();
+  document.body.classList.add('preview');
+  applyScale();
+  window.scrollTo(0,0);
+}
+function exitPreview(){ document.body.classList.remove('preview'); }
+function printNow(){
+  saveAll();
+  document.body.classList.remove('preview');
+  renderDoc();
+  applyScale();
+  setTimeout(function(){ window.print(); }, 60);
+}
+
+/* ==== 导出为图片 ==== */
+function saveImage(){
+  if(typeof html2canvas === 'undefined'){
+    alert('图片功能需要联网加载 html2canvas 组件。\n\n可改用「打印」→ 选择「另存为 PDF」，效果一样清晰。');
+    return;
+  }
+  saveAll();
+  if(!document.body.classList.contains('preview')){
+    renderDoc(); applyScale();
+  }
+  var node = document.querySelector('#printRoot .doc');
+  if(!node) return;
+  node = node.cloneNode(true);
+  node.style.width = '760px';
+  node.style.padding = '34px 30px';
+  node.style.background = '#fff';
+  node.style.fontSize = (15*scale) + 'px';
+  node.style.lineHeight = (1.9*lh);
+  var box = document.createElement('div');
+  box.style.position = 'fixed'; box.style.left = '-99999px'; box.style.top = '0';
+  box.style.background = '#fff'; box.style.zIndex = '-1';
+  box.appendChild(node);
+  document.body.appendChild(box);
+  html2canvas(node, {backgroundColor:'#fff', scale:2, useCORS:true, logging:false}).then(function(canvas){
+    document.body.removeChild(box);
+    canvas.toBlob(function(blob){
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (current === 'rx' ? '处方笺' : current === 'cri' ? '病危通知书' : current === 'op' ? '手术知情同意书' : current === 'rec' ? '病历' : current === 'diag' ? '诊断证明书' : current === 'dis' ? '出院记录' : current === 'adm' ? '住院证明书' : '转诊单') + '.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 1000);
+    }, 'image/png');
+  }).catch(function(err){
+    try{ document.body.removeChild(box); }catch(e){}
+    alert('保存图片失败：' + err);
+  });
+}
+
+function resetPanel(){
+  if(!confirm('确定清空当前表单内容吗？')) return;
+  var panel = $('panel-'+current);
+  panel.querySelectorAll('input[type=text],textarea,input[type=date],input[type=number]').forEach(function(e){ e.value=''; });
+  panel.querySelectorAll('select').forEach(function(e){ e.selectedIndex = 0; });
+  if(current === 'rx'){ $('rxRows').innerHTML=''; addRxRow(); }
+  saveAll();
+}
+
+function collectPanel(p){
+  var data = {};
+  $('panel-'+p).querySelectorAll('input[type=text],textarea,input[type=date],input[type=number],select').forEach(function(e){
+    data[e.id] = e.value;
+  });
+  if(p === 'rx'){
+    data.__rows = Array.prototype.slice.call(document.querySelectorAll('#rxRows .rx-row')).map(function(tr){
+      return {
+        n: tr.querySelector('.r-name').value,
+        s: tr.querySelector('.r-spec').value,
+        u: tr.querySelector('.r-usage').value,
+        q: tr.querySelector('.r-qty').value
+      };
+    });
+  }
+  return data;
+}
+function restorePanel(p, data){
+  if(!data) return;
+  $('panel-'+p).querySelectorAll('input[type=text],textarea,input[type=date],input[type=number],select').forEach(function(e){
+    if(e.id in data) e.value = data[e.id];
+  });
+  if(p === 'rx'){
+    $('rxRows').innerHTML='';
+    var rows = data.__rows || [];
+    if(!rows.length){ addRxRow(); }
+    else rows.forEach(function(r){ addRxRow(r.n, r.s, r.u, r.q); });
+  }
+}
+function saveAll(){
+  try{
+    localStorage.setItem('hosp_'+current, JSON.stringify(collectPanel(current)));
+  }catch(e){}
+}
+function loadAll(){
+  TABS.forEach(function(p){
+    try{
+      restorePanel(p, JSON.parse(localStorage.getItem('hosp_'+p) || 'null'));
+    }catch(e){}
+  });
+}
+
+document.addEventListener('input', function(e){
+  if(e.target.closest('.panel')){
+    clearTimeout(window.__sv);
+    window.__sv = setTimeout(saveAll, 400);
+  }
+});
+document.addEventListener('change', function(e){
+  if(e.target.closest('.panel')) saveAll();
+});
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape') exitPreview(); });
+
+loadAll();
+if(!$('rxRows').children.length) addRxRow();
+applyScale();
+</script>
+</body>
+</html>
